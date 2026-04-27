@@ -3,34 +3,46 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mis Cobranzas</title>
+    <title>Mi Cobrador Pro</title>
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-gray-100 p-4">
-    <div id="app" class="max-w-md mx-auto bg-white rounded-xl shadow-md overflow-hidden p-6">
-        <h1 class="text-2xl font-bold text-blue-600 mb-4 text-center">Control de Ventas</h1>
+<body class="bg-slate-100 p-4">
+    <div id="app" class="max-w-md mx-auto">
         
-        <div class="mb-6 border-b pb-4">
-            <input v-model="nuevaVenta.cliente" placeholder="Nombre del Cliente" class="w-full mb-2 p-2 border rounded">
-            <input v-model.number="nuevaVenta.monto" type="number" placeholder="Monto Total" class="w-full mb-2 p-2 border rounded">
-            <button @click="agregarVenta" class="w-full bg-blue-500 text-white p-2 rounded font-bold hover:bg-blue-700">
-                Registrar Venta
+        <div class="bg-blue-600 text-white p-6 rounded-t-xl shadow-lg mb-0">
+            <h1 class="text-xl font-bold">Resumen de Cartera</h1>
+            <p class="text-3xl font-extrabold mt-2">$ {{ totalCartera }}</p>
+            <p class="text-sm opacity-80">Total por cobrar</p>
+        </div>
+
+        <div class="bg-white p-4 shadow-md mb-6 rounded-b-xl">
+            <h2 class="text-gray-500 text-sm font-bold mb-3 uppercase">Nuevo Préstamo / Venta</h2>
+            <input v-model="nuevaVenta.cliente" placeholder="Nombre del cliente" class="w-full mb-3 p-3 border rounded-lg bg-gray-50">
+            <input v-model.number="nuevaVenta.monto" type="number" placeholder="Monto Total" class="w-full mb-3 p-3 border rounded-lg bg-gray-50">
+            <button @click="agregarVenta" class="w-full bg-blue-600 text-white p-3 rounded-lg font-bold shadow-md active:scale-95 transition">
+                + Crear Registro
             </button>
         </div>
 
-        <div>
-            <h2 class="font-semibold mb-2">Ventas Pendientes:</h2>
-            <div v-for="(venta, index) in ventas" :key="index" class="bg-gray-50 p-3 mb-2 rounded border-l-4" :class="venta.pagado ? 'border-green-500' : 'border-red-500'">
-                <div class="flex justify-between items-center">
-                    <div>
-                        <p class="font-bold uppercase">{{ venta.cliente }}</p>
-                        <p class="text-sm text-gray-600">Debe: ${{ venta.monto - venta.abono }}</p>
-                    </div>
-                    <button v-if="!venta.pagado" @click="registrarPago(index)" class="bg-green-500 text-white px-3 py-1 rounded text-xs">
-                        Abonar $10
-                    </button>
+        <h2 class="font-bold text-gray-700 mb-3">Mis Cobros Pendientes</h2>
+        <div v-for="(venta, index) in ventas" :key="index" class="bg-white p-4 mb-3 rounded-xl shadow border-l-4" :class="venta.pagado ? 'border-green-500' : 'border-red-500'">
+            <div class="flex justify-between items-start">
+                <div>
+                    <p class="font-bold text-lg uppercase text-slate-800">{{ venta.cliente }}</p>
+                    <p class="text-sm text-gray-500">Saldo actual: <span class="font-bold text-blue-600">${{ venta.monto - venta.abono }}</span></p>
                 </div>
+                <button @click="eliminarVenta(index)" class="text-gray-300 text-xs">X</button>
+            </div>
+
+            <div class="w-full bg-gray-200 h-2 rounded-full mt-3">
+                <div class="bg-green-500 h-2 rounded-full" :style="{ width: (venta.abono / venta.monto * 100) + '%' }"></div>
+            </div>
+
+            <div class="flex gap-2 mt-4">
+                <button @click="registrarPago(index, 5)" class="flex-1 bg-slate-100 text-slate-700 p-2 rounded text-sm font-bold border">+$5</button>
+                <button @click="registrarPago(index, 10)" class="flex-1 bg-slate-100 text-slate-700 p-2 rounded text-sm font-bold border">+$10</button>
+                <button v-if="!venta.pagado" @click="liquidar(index)" class="flex-1 bg-green-100 text-green-700 p-2 rounded text-sm font-bold">Liquidar</button>
             </div>
         </div>
     </div>
@@ -40,8 +52,13 @@
         createApp({
             data() {
                 return {
-                    ventas: JSON.parse(localStorage.getItem('ventas')) || [],
+                    ventas: JSON.parse(localStorage.getItem('ventas_pro')) || [],
                     nuevaVenta: { cliente: '', monto: 0, abono: 0, pagado: false }
+                }
+            },
+            computed: {
+                totalCartera() {
+                    return this.ventas.reduce((total, v) => total + (v.monto - v.abono), 0);
                 }
             },
             methods: {
@@ -53,18 +70,20 @@
                         this.nuevaVenta.monto = 0;
                     }
                 },
-                registrarPago(index) {
-                    this.ventas[index].abono += 10; // Puedes cambiar esto por un prompt
+                registrarPago(index, cantidad) {
+                    this.ventas[index].abono += cantidad;
                     if (this.ventas[index].abono >= this.ventas[index].monto) {
                         this.ventas[index].pagado = true;
                     }
                     this.guardar();
                 },
-                guardar() {
-                    localStorage.setItem('ventas', JSON.stringify(this.ventas));
-                }
-            }
-        }).mount('#app')
-    </script>
-</body>
-</html>
+                liquidar(index) {
+                    this.ventas[index].abono = this.ventas[index].monto;
+                    this.ventas[index].pagado = true;
+                    this.guardar();
+                },
+                eliminarVenta(index) {
+                    if(confirm("¿Borrar este cliente?")) {
+                        this.ventas.splice(index, 1);
+                        this.guardar();
+                    }
